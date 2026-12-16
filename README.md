@@ -12,35 +12,48 @@ The badge above gives the oldest MicroEJ Architecture it supports, not the lates
 
 # Usage
 
-1. Add the sources of this Abstraction Layer to the BSP of the VEE Port, in either of these two ways:
+1. Add the [GitHub repository](https://github.com/MicroEJ/AbstractionLayer-UI-DMA2D) to the BSP of the VEE Port as a git submodule, at the tag of the version the VEE Port needs.
+   The VEE Port chooses the directory of the submodule, and either of these two layouts works.
+   A flat directory sits beside the other components of the BSP:
 
-   - From the MicroEJ repository: install the `.cco` archive of the version the VEE Port needs, as the [installation guide](https://docs.microej.com/en/latest/VEEPortingGuide/appendix/cmodules.html) describes.
-     The headers land in `bsp/vee/port/ui_dma2d/inc` and the sources in `bsp/vee/port/ui_dma2d/src`.
-   - From GitHub: add the [GitHub repository](https://github.com/MicroEJ/AbstractionLayer-UI-DMA2D) to the BSP of the VEE Port as a git submodule, at the tag of the version the VEE Port needs.
-     The VEE Port chooses the folder of the submodule, and either of these two layouts works.
-     A flat folder sits beside the other components of the BSP:
+   ```sh
+   git submodule add https://github.com/MicroEJ/AbstractionLayer-UI-DMA2D.git bsp/vee/port/ui_dma2d
+   git -C bsp/vee/port/ui_dma2d checkout <version>
+   ```
 
-     ```sh
-     git submodule add https://github.com/MicroEJ/AbstractionLayer-UI-DMA2D.git bsp/vee/port/ui_dma2d
-     git -C bsp/vee/port/ui_dma2d checkout <version>
-     ```
+   A directory grouped by domain sits under the directory of the other components of the same domain:
 
-     A folder grouped by domain sits under the folder of the other components of the same domain:
+   ```sh
+   git submodule add https://github.com/MicroEJ/AbstractionLayer-UI-DMA2D.git bsp/vee/port/ui/UI-DMA2D
+   git -C bsp/vee/port/ui/UI-DMA2D checkout <version>
+   ```
 
-     ```sh
-     git submodule add https://github.com/MicroEJ/AbstractionLayer-UI-DMA2D.git bsp/vee/port/ui/UI-DMA2D
-     git -C bsp/vee/port/ui/UI-DMA2D checkout <version>
-     ```
+   The headers then sit in `<folder>/inc` and the sources in `<folder>/src`, where `<folder>` is the directory of the submodule.
+   A copy of these sources in the VEE Port repository works as well.
 
-     The headers then sit in `<folder>/src/main/c/inc` and the sources in `<folder>/src/main/c/src`, where `<folder>` is the folder of the submodule.
-     A copy of these sources in the VEE Port repository works as well.
+   Then add the directory of the headers to the include paths of the BSP project, and the files of the directory of the sources to its sources.
+   Also define the macro of the STM32 family of the MCU in the BSP project, which selects the STM32 HAL to include: `STM32F4XX`, `STM32F7XX`, `STM32H7XX`, `STM32H7RSXX`, `STM32H5XX`, `STM32U5XX` or `STM32L4XX`.
 
-   Then add the folder of the headers to the include paths of the BSP project, and the files of the folder of the sources to its sources.
-
-2. The configuration file [ui_dma2d_configuration.h](src/main/c/inc/ui_dma2d_configuration.h) stores the default values of the Abstraction Layer options.
+2. The configuration file [ui_dma2d_configuration.h](inc/ui_dma2d_configuration.h) stores the default values of the Abstraction Layer options.
    To change an option, define it in the file `veeport_configuration.h` of the VEE Port, which `ui_dma2d_configuration.h` includes first through `ui_configuration.h`.
 
 3. When the VEE Port moves to another version of this Abstraction Layer, follow the [MicroUI migration guide](https://docs.microej.com/en/latest/VEEPortingGuide/uiMigrationGuide.html).
+
+# Data Cache
+
+On an MCU with a data cache, such as an STM32F7 or an STM32H7, the DMA2D reads and writes the memory behind the cache of the CPU.
+The DMA2D does not read the writes of the CPU that are still in the cache, and the CPU may read lines of the destination that it loaded in the cache before the transfer.
+When the option `DRAWING_DMA2D_CACHE_MANAGEMENT` is enabled, this Abstraction Layer maintains the cache: it cleans the lines of the source and of the destination before each transfer, and invalidates the lines of the destination after it.
+Enable this option as soon as the DMA2D accesses a cacheable memory region: the display buffers, the images heap or the buffers of the [`BufferedImage`](https://repository.microej.com/javadoc/microej_5.x/apis/ej/microui/display/BufferedImage.html) objects.
+When the data cache is enabled, the internal RAM is cacheable and write-back by default, even when no MPU region covers it.
+The comment of this option in [ui_dma2d_configuration.h](inc/ui_dma2d_configuration.h) gives the MPU configuration that this Abstraction Layer recommends.
+
+Up to `DRAWING_DMA2D_CACHE_BY_ADDRESS_MAX_SIZE` bytes, the maintenance works on the cache lines of the transfer only.
+Over this size, it works on the whole data cache.
+The address range of a drawing covers all the lines of its rows in the destination, so a small rectangle of the display can exceed this size.
+The default value is the size of the data cache of the STM32F76x, STM32F77x, STM32H74x and STM32H75x MCUs.
+An operation on the whole data cache costs one operation per line of the cache, so the two ways cost the same near the size of the cache.
+The VEE Port of an MCU with another data cache size, such as the 4 KB of the STM32F74x and STM32F75x, can set the option to that size.
 
 # Requirements
 
@@ -69,7 +82,7 @@ Here is the list of deviations from the MISRA standard:
 # Dependencies
 
 - The MicroUI Abstraction Layer.
-- The STM32 HAL of the MCU: STM32F4, STM32F7 or STM32H7.
+- The STM32 HAL of the MCU: STM32F4, STM32F7, STM32H7, STM32H7RS, STM32H5, STM32U5 or STM32L4.
 
 # Changelog
 
@@ -78,6 +91,7 @@ The changes of this Abstraction Layer are listed in the [public changelog of the
 # Source
 
 - `ui_dma2d_configuration.h`: the options of the Abstraction Layer.
+- `ui_dma2d_log.h`: the log macros of the Abstraction Layer, which print through `ui_log.h` of the MicroUI Abstraction Layer.
 - `ui_drawing_dma2d.h`, `ui_drawing_dma2d.c`: the drawing functions of `ui_drawing.h` over the DMA2D.
 
 # Restrictions

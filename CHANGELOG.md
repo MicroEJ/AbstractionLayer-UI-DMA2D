@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+For the changes of each UI Pack release and how to upgrade, read the [UI Pack changelog](https://docs.microej.com/en/latest/VEEPortingGuide/uiChangeLog.html) and the [UI Pack migration guide](https://docs.microej.com/en/latest/VEEPortingGuide/uiMigrationGuide.html).
+
+## [8.1.1] - 2026-12-16
+
+### Added
+
+- Support the STM32H7RS, STM32H5, STM32U5 and STM32L4 families.
+  Set the define of the family: `STM32H7RSXX`, `STM32H5XX`, `STM32U5XX` or `STM32L4XX`.
+- Add the option `DRAWING_DMA2D_CACHE_BY_ADDRESS_MAX_SIZE`: over this size in bytes, the whole data cache is maintained.
+- Add `ui_dma2d_version.h`, which gives the version of this Abstraction Layer and the version of the MicroUI Abstraction Layer it requires.
+- Add to the public API the functions that blend an image with the DMA2D, such as `UI_DRAWING_DMA2D_start_blending()`.
+- Add the log level `UI_DMA2D_LOG_LEVEL` (2, warning, by default).
+
+### Changed
+
+- Compatible with MicroEJ UI Pack 14.6.0.
+- Stop the build when the version of the MicroUI Abstraction Layer is not supported (see `ui_dma2d_version.h`).
+- Stop the build when no STM32 HAL is included.
+- Copy an opaque image drawn at full opacity and without transformation, instead of blending it.
+- Initialize the DMA2D once instead of before each drawing, which shortens each drawing.
+- Maintain the data cache on the source and the destination of a DMA2D transfer only, instead of the whole data cache.
+- Add the field `stride` to `DRAWING_DMA2D_memcpy`.
+- Stop a debug build on an error of the DMA2D HAL.
+- Move the sources to `inc/` and `src/`.
+
+### Fixed
+
+- Fix the loss of data that the CPU wrote in the data cache only, at the end of a DMA2D transfer.
+- Fix the cache management, which was disabled on the MCUs with a data cache.
+- Fix the description of the cache configuration in `ui_dma2d_configuration.h`.
+- Fix the slow copy of `UI_DRAWING_DMA2D_copyImage()` when the source is not the destination buffer (introduced in version 7.0.1).
+- Fix deviations to MISRA C:2012.
+
 ## [8.0.2] - 2026-10-06
 
 ### Changed
